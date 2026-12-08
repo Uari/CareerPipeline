@@ -6,7 +6,7 @@
 ![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)
 ![Vanilla JS](https://img.shields.io/badge/Frontend-Vanilla_JS-F7DF1E?logo=javascript&logoColor=black)
-![Tests](https://img.shields.io/badge/tests-16_passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-27_passing-brightgreen)
 
 <p align="center">
   <img src="docs/screenshots/public-resume.png" width="62%" alt="받는 사람에게 보이는 공개 이력서 (데스크톱, 라이트)" />
@@ -38,6 +38,8 @@
 | **GitHub · 블로그 섹션** | GitHub GraphQL로 고정(pinned) 저장소와 1년치 기여 히트맵을 가져옵니다. 토큰이 없으면 REST로 폴백합니다(히트맵 없음). 블로그는 RSS 2.0 / Atom 피드에서 최근 글 5개를 보여줍니다. |
 | **포트폴리오 파일** | 업로드한 파일은 기본 비공개이고, 명시적으로 공개를 켠 파일만 공유 화면에 노출됩니다. |
 | **스킬 · 학습 목표** | 스킬 숙련도(1–5)와 변경 이력, 학습 목표와 학습 로그를 관리합니다. 스킬은 공개 이력서의 기술스택 섹션으로 이어집니다. |
+| **노트** | 노션처럼 페이지 안에 하위 페이지를 두는 트리 구조의 메모장입니다. 마크다운 편집기(편집/미리보기/나란히), 빈 줄에서 `/`로 여는 블록 메뉴, 800ms 자동 저장, 이미지 붙여넣기·드래그 업로드, 체크박스 토글, `[[페이지 제목]]` 링크, 드래그로 페이지 이동, 즐겨찾기·검색·휴지통을 지원합니다. |
+| **노트 공유** | 노트도 이력서와 같은 비공개 링크로 공유합니다. 링크마다 하위 페이지 포함 여부를 고를 수 있고, 공유 범위 밖의 페이지와 이미지는 열리지 않습니다. |
 | **계정 · 테마** | 비밀번호 변경(변경 즉시 기존 세션 전부 무효)을 지원합니다. 라이트/다크 테마는 시스템 설정을 따릅니다. |
 
 <table>
@@ -54,6 +56,14 @@
   </tr>
   <tr>
     <td colspan="2" align="center"><sub>GitHub 섹션(기여 히트맵 + 고정 저장소)과 블로그 최근 글. 서버가 가져와 필요한 필드만 가공해 전달합니다.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/notes-editor.png" alt="노트: 페이지 트리와 마크다운 편집기(나란히 보기)" /></td>
+    <td width="50%"><img src="docs/screenshots/public-note.png" alt="링크로 공유한 노트(하위 페이지 포함)" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>노트. 왼쪽은 페이지 트리, 오른쪽은 마크다운 편집과 미리보기를 나란히 띄운 화면.</sub></td>
+    <td align="center"><sub>공유한 노트. 하위 페이지를 포함한 링크는 공유 범위 안의 페이지만 탐색할 수 있습니다.</sub></td>
   </tr>
 </table>
 
@@ -129,6 +139,15 @@ flowchart LR
 | 검색 노출·리퍼러 유출 | `X-Robots-Tag: noindex`, `robots.txt` 전체 차단, 공개 페이지에 `referrer: no-referrer` |
 | 공통 헤더 | CSP(`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`, `x-powered-by` 제거 |
 
+### 노트
+
+| 위협 | 대응 |
+|---|---|
+| 마크다운을 통한 XSS | `public/md.js`는 **모든 텍스트를 먼저 이스케이프한 뒤** 허용한 태그만 만들어 냅니다. 원본 HTML은 통과시키지 않습니다. 링크는 `http(s)`·`mailto`·`#notes/<id>`만, 이미지는 이 앱의 노트 이미지 URL만 렌더링하고, 따옴표나 꺾쇠가 들어간 URL은 버립니다. 같은 렌더러를 편집기 미리보기와 공개 화면이 함께 씁니다. |
+| 공유 범위 밖 접근 | 서버가 요청한 페이지가 공유한 노트(또는 하위 페이지 포함 링크면 그 하위 트리) 안에 있고 삭제되지 않았는지 확인합니다. 부모·형제·휴지통 페이지는 모두 동일한 404입니다. |
+| 공유 노트 이미지로 다른 파일 열람 | 공개 이미지 엔드포인트는 토큰 범위에 묶여 있고, **공유 범위 안의 노트 본문이 실제로 참조하는** png/jpg/gif/webp만 내보냅니다. Content-Type은 확장자에서 도출하고 `CSP: sandbox`를 붙입니다. |
+| 페이지 이동으로 순환 구조 생성 | 노트를 자기 자신이나 자손 아래로 옮기는 요청은 서버에서 거부합니다. |
+
 ### 외부 연동 (GitHub, RSS)
 
 - **SSRF 가드**: RSS URL은 `https`만 허용합니다. 호스트를 DNS로 해석한 **모든 주소**를 사설·루프백·링크로컬·CGNAT·`0.0.0.0/8`·IPv6 ULA 대역과 대조하고, IPv4-mapped IPv6(`::ffff:127.0.0.1`)도 같은 규칙으로 막습니다. 리다이렉트는 자동으로 따라가지 않고, 최대 3회까지 **매 홉마다 재검증**합니다. 응답은 2MB, 8초 타임아웃으로 제한합니다.
@@ -183,6 +202,8 @@ flowchart LR
 | `files` | 업로드 파일 메타데이터. 원본 이름, 저장 이름, 크기, `is_public`(기본 0), 공개용 제목 |
 | `skills` / `skill_histories` | 스킬과 숙련도 변경 이력 |
 | `goals` / `learning_logs` | 학습 목표와 학습 기록 |
+| `notes` | 노트 페이지. `parent_id`(트리), 제목, 마크다운 본문, 정렬 순서, 즐겨찾기, `deleted_at`(휴지통) |
+| `note_share_links` | 노트 공유 링크. 토큰, 대상 노트, 하위 페이지 포함 여부, 라벨, 만료·폐기 시각. 열람 로그는 `share_views`를 함께 씁니다 |
 | `settings` | 키-값 설정. 변경된 비밀번호 해시(`pass_hash`) 저장 |
 
 항목별 필드를 컬럼 대신 JSON으로 둔 이유는 유형이 7가지이고 필드가 계속 바뀌기 때문입니다. 대신 스키마 검증을 애플리케이션 한 곳(`resume-schema.js`)에 모았습니다.
@@ -210,7 +231,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 ```bash
 npm start   # http://127.0.0.1:3000 → /login
-npm test    # node:test, 16개 테스트
+npm test    # node:test, 27개 테스트
 ```
 
 `GITHUB_TOKEN`은 선택입니다. 공개 읽기 권한만 있는 fine-grained 토큰을 넣으면 GraphQL로 고정 저장소와 기여 히트맵을 가져오고, 없으면 REST로 폴백합니다(히트맵 없음, 시간당 60회 제한).
@@ -233,6 +254,8 @@ npm test    # node:test, 16개 테스트
 |---|---|
 | `test/auth.test.js` | 인증 설정 없을 때 기동 거부, 보안 헤더, 미인증 요청 차단, 6번째 연속 실패 시 429 잠금, 쿠키 변조 거부, CSRF(Origin 불일치) 차단, 로그아웃, 비밀번호 변경 시 기존 세션 무효화와 재시작 후 유지 |
 | `test/feeds.test.js` | RSS 2.0 / Atom 파싱(CDATA, 엔티티, 태그 제거, 위험한 링크 제거), SSRF 가드(비 https, 사설·루프백·IPv4-mapped IPv6 차단) |
+| `test/md.test.js` | 마크다운 문법 렌더링, XSS 페이로드 24종(script 태그, `javascript:`·`data:` URL, 링크 텍스트·URL의 따옴표 주입, `<img onerror>`, 외부·경로 조작 이미지)에 대한 구조 검사, 체크박스 토글 |
+| `test/notes.test.js` | 미인증 401, 트리 CRUD와 검증, 순환 이동 거부, 검색, 삭제·복원·영구 삭제, 소유자 이미지 엔드포인트, 단일 노트와 하위 포함 링크의 공유 범위(부모·형제·삭제·임의 노트 404), 이미지 범위 제한, 열람 로그, 폐기·만료·임의 토큰의 동일 404 |
 | `test/resume.test.js` | 프로필·항목 CRUD와 검증, 파일 공개 토글, 공개 뷰 화이트리스트(주소·생년월일 미포함)와 열람 로그, 전화번호 토글, 파일 Content-Type·sandbox·다운로드 강제, GitHub/블로그 필드 화이트리스트·토큰 비노출·실패 시 섹션 생략, 폐기·만료·임의 토큰의 동일 404, 소유자 엔드포인트 인증 요구 |
 
 ## 프로젝트 구조
@@ -242,8 +265,9 @@ server.js            인증·세션·보안 헤더·CSRF·인증 게이트, 라�
 db.js                SQLite 연결, 스키마 생성, 추가 전용 마이그레이션
 resume-schema.js     항목·프로필 필드 화이트리스트 검증 (입력/출력 공용)
 feeds.js             GitHub(GraphQL/REST) · RSS 수집, 캐시, SSRF 가드
-routes/              profile · resume · share · files · skills · goals
-public/              index.html + app.js (소유자 SPA), r.html (공개 이력서), login.html, style.css
+routes/              profile · resume · share · notes · files · skills · goals
+public/              index.html + app.js + notes.js (소유자 SPA), r.html (공개 이력서), n.html (공개 노트),
+                     md.js (안전한 마크다운 렌더러), login.html, style.css
 scripts/             hash-password.js
 deploy/nginx/        nginx 사이트 설정과 보안 설정
 test/                node:test 스위트
@@ -255,3 +279,5 @@ test/                node:test 스위트
 - **링크별 스냅샷**: 지금은 열람 시점의 최신 데이터를 보여줍니다. 링크 발급 시점의 내용으로 고정하는 옵션
 - **DNS 고정 연결**: 검증한 IP로 RSS를 가져와 DNS rebinding 창 제거
 - **CSP 강화**: 인라인 핸들러를 걷어내고 `script-src 'unsafe-inline'` 제거
+- **노트 동시 편집 보호**: 지금은 마지막 저장이 이깁니다. 두 탭에서 같은 노트를 고칠 때 충돌을 감지하는 버전 검사
+- **노트 이미지 정리**: 노트를 영구 삭제할 때 참조가 끊긴 이미지도 함께 정리
