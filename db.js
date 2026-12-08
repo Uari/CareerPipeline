@@ -136,6 +136,34 @@ db.serialize(() => {
   )`);
   db.run('CREATE INDEX IF NOT EXISTS idx_share_views_link ON share_views (link_id)');
 
+  // ── 노트 (페이지 트리, 마크다운). deleted_at = 휴지통(소프트 삭제) ──
+  db.run(`CREATE TABLE IF NOT EXISTS notes (
+    id         TEXT PRIMARY KEY,
+    parent_id  TEXT,
+    title      TEXT NOT NULL DEFAULT '',
+    content    TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    favorite   INTEGER NOT NULL DEFAULT 0,
+    deleted_at TEXT,
+    created_at TEXT DEFAULT (datetime('now','localtime')),
+    updated_at TEXT DEFAULT (datetime('now','localtime'))
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_notes_parent ON notes (parent_id)');
+
+  // share_links.resume_id가 NOT NULL이라 추가 전용으로는 완화 불가 → 노트용 병렬 테이블.
+  // 토큰/만료/폐기/열람 기록(share_views) 코드는 routes/share.js에서 공유
+  db.run(`CREATE TABLE IF NOT EXISTS note_share_links (
+    id               TEXT PRIMARY KEY,
+    token            TEXT NOT NULL UNIQUE,
+    note_id          TEXT NOT NULL,
+    label            TEXT DEFAULT '',
+    include_children INTEGER NOT NULL DEFAULT 0,
+    expires_at       TEXT,
+    revoked_at       TEXT,
+    created_at       TEXT DEFAULT (datetime('now','localtime'))
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_note_share_links_note ON note_share_links (note_id)');
+
   // SQLite에는 ADD COLUMN IF NOT EXISTS가 없음 → 이미 있으면 나는 오류만 무시
   const addColumn = sql => db.run(sql, err => {
     if (err && !/duplicate column name/i.test(err.message)) console.error(err);
