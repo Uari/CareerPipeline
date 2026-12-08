@@ -37,6 +37,9 @@
     <div class="nav-item" data-page="goals" onclick="navigate('goals')">
       <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>학습 목표</span>
     </div>
+    <div class="nav-item" data-page="notes" onclick="navigate('notes')">
+      <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M16 2v20"/></svg><span>노트</span>
+    </div>
     <div class="nav-item" data-page="files" onclick="navigate('files')">
       <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg><span>파일 관리</span>
     </div>
@@ -123,6 +126,27 @@
       <button class="btn btn-primary" onclick="openGoalModal()"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>목표 추가</span></button>
     </div>
     <div class="card-grid" id="goals-list"></div>
+  </section>
+
+  <!-- Notes (편집기는 notes.js가 #notes-main에 그림) -->
+  <section id="page-notes" class="page hidden">
+    <div class="notes" id="notes-layout">
+      <aside class="notes-side" aria-label="노트 페이지 목록">
+        <div class="notes-side-head">
+          <h2 class="page-title">노트</h2>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="createNote(null)" title="새 페이지" aria-label="새 페이지"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+        </div>
+        <div class="notes-search-wrap">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input class="form-input notes-search" id="notes-search" type="search" placeholder="노트 검색" aria-label="노트 검색" oninput="onNoteSearch(this.value)" />
+        </div>
+        <div id="notes-tree" class="notes-tree" role="tree" aria-label="페이지"></div>
+        <button class="nav-item notes-trash" onclick="openNoteTrash()"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg><span>휴지통</span></button>
+      </aside>
+      <div class="notes-main" id="notes-main"></div>
+    </div>
+    <input type="file" id="note-image-input" class="hidden" accept="image/png,image/jpeg,image/gif,image/webp" multiple />
+    <div class="pop-menu hidden" id="note-menu" role="menu"></div>
   </section>
 
   <!-- Files -->
@@ -408,6 +432,64 @@
   </div>
 </div>
 
+<!-- Note Share Modal -->
+<div class="modal-backdrop" id="modal-note-share">
+  <div class="modal" style="width:720px;">
+    <div class="modal-header">
+      <div class="modal-title" id="note-share-title">노트 공유</div>
+      <button class="modal-close" onclick="closeModal('modal-note-share')" aria-label="닫기"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div class="note-share-form">
+      <div class="form-group">
+        <label class="form-label" for="note-share-label">받는 사람</label>
+        <input class="form-input" id="note-share-label" maxlength="100" placeholder="예: 스터디 팀" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="note-share-days">만료</label>
+        <select class="form-select" id="note-share-days">
+          <option value="7">7일</option>
+          <option value="30" selected>30일</option>
+          <option value="90">90일</option>
+          <option value="">무기한</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="createNoteLink()">만들고 URL 복사</button>
+    </div>
+    <label class="check"><input type="checkbox" id="note-share-children" /> 하위 페이지 포함</label>
+    <p class="text-sm text-muted mt-2">링크를 받은 사람은 이 페이지(와 선택 시 하위 페이지)만 볼 수 있습니다. 휴지통에 있는 페이지는 표시되지 않습니다.</p>
+    <div id="note-links" class="mt-4"></div>
+  </div>
+</div>
+
+<!-- Note Move Modal -->
+<div class="modal-backdrop" id="modal-note-move">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="note-move-title">페이지 이동</div>
+      <button class="modal-close" onclick="closeModal('modal-note-move')" aria-label="닫기"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="note-move-parent">상위 페이지</label>
+      <select class="form-select" id="note-move-parent"></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('modal-note-move')">취소</button>
+      <button class="btn btn-primary" onclick="confirmNoteMove()">이동</button>
+    </div>
+  </div>
+</div>
+
+<!-- Note Trash Modal -->
+<div class="modal-backdrop" id="modal-note-trash">
+  <div class="modal" style="width:600px;">
+    <div class="modal-header">
+      <div class="modal-title">휴지통</div>
+      <button class="modal-close" onclick="closeModal('modal-note-trash')" aria-label="닫기"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div id="note-trash-body"></div>
+  </div>
+</div>
+
 <!-- Password Modal -->
 <div class="modal-backdrop" id="modal-password">
   <div class="modal">
@@ -438,5 +520,7 @@
 <div id="toast-container"></div>
 
 <script src="/app.js"></script>
+<script src="/md.js"></script>
+<script src="/notes.js"></script>
 </body>
 </html>

@@ -77,6 +77,10 @@ let skillFilter = 'all';
 
 // ── 라우팅 ────────────────────────────────────
 function navigate(page) {
+  if (page !== 'notes') {
+    if (typeof flushNote === 'function') flushNote(); // 노트 자동 저장 대기분 즉시 저장
+    if (location.hash) history.replaceState(null, '', location.pathname);
+  }
   document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById(`page-${page}`).classList.remove('hidden');
@@ -88,6 +92,7 @@ function navigate(page) {
     resume:    loadResumes,
     goals:     loadGoals,
     files:     loadFiles,
+    notes:     () => loadNotes(),
   };
   if (loaders[page]) loaders[page]();
   loadStorageInfo();
@@ -710,23 +715,32 @@ async function createShareLink() {
   } catch (e) { toast(e.message, 'error'); }
 }
 
-async function revokeShareLink(id) {
+// 이력서 링크와 노트 링크는 같은 관리 동작 (경로·목록·새로고침만 다름; noteLinks/loadNoteLinks는 notes.js)
+const LINK_KINDS = {
+  resume: { base: '/api/share-links', list: () => shareLinks, reload: () => loadResumes() },
+  note:   { base: '/api/note-share-links', list: () => noteLinks, reload: () => loadNoteLinks() },
+};
+
+async function revokeShareLink(id, kind = 'resume') {
   if (!confirm('이 링크를 폐기할까요? 받는 사람은 더 이상 열람할 수 없습니다.')) return;
-  try { await api('POST', `/api/share-links/${encodeURIComponent(id)}/revoke`); toast('링크가 폐기되었습니다.'); loadResumes(); }
+  const k = LINK_KINDS[kind];
+  try { await api('POST', `${k.base}/${encodeURIComponent(id)}/revoke`); toast('링크가 폐기되었습니다.'); k.reload(); }
   catch (e) { toast(e.message, 'error'); }
 }
 
-async function deleteShareLink(id) {
+async function deleteShareLink(id, kind = 'resume') {
   if (!confirm('링크와 열람 기록을 삭제할까요?')) return;
-  try { await api('DELETE', `/api/share-links/${encodeURIComponent(id)}`); toast('삭제되었습니다.'); loadResumes(); }
+  const k = LINK_KINDS[kind];
+  try { await api('DELETE', `${k.base}/${encodeURIComponent(id)}`); toast('삭제되었습니다.'); k.reload(); }
   catch (e) { toast(e.message, 'error'); }
 }
 
-async function viewShareLog(id) {
-  const l = shareLinks.find(x => x.id === id);
-  document.getElementById('views-title').textContent = `열람 기록 · ${l.label || l.resume_title || ''}`;
+async function viewShareLog(id, kind = 'resume') {
+  const k = LINK_KINDS[kind];
+  const l = k.list().find(x => x.id === id) || {};
+  document.getElementById('views-title').textContent = `열람 기록 · ${l.label || l.resume_title || l.note_title || ''}`;
   try {
-    const views = await api('GET', `/api/share-links/${encodeURIComponent(id)}/views`);
+    const views = await api('GET', `${k.base}/${encodeURIComponent(id)}/views`);
     document.getElementById('views-body').innerHTML = views.length
       ? `<div class="card table-card"><div class="table-wrap"><table><thead><tr><th>시각</th><th>브라우저</th><th>IP</th></tr></thead><tbody>
           ${views.map(v => `<tr><td class="num" style="white-space:nowrap">${esc(v.viewed_at)}</td><td class="text-sm text-muted ua">${esc(v.user_agent)}</td><td class="mono">${esc(v.ip)}</td></tr>`).join('')}
@@ -912,7 +926,7 @@ function renderFiles(files) {
     ? files.map(f => `
       <tr>
         <td>
-          <div class="file-name">${f.is_public ? `<span class="badge badge-accent" title="공유 링크의 포트폴리오에 표시됨">${icon('globe')}공개</span> ` : ''}${esc(f.original_name)}</div>
+          <div class="file-name">${f.category === 'note' ? '<span class="badge" title="노트에 붙여넣은 이미지">노트</span> ' : ''}${f.is_public ? `<span class="badge badge-accent" title="공유 링크의 포트폴리오에 표시됨">${icon('globe')}공개</span> ` : ''}${esc(f.original_name)}</div>
           ${f.title ? `<div class="text-sm">${esc(f.title)}</div>` : ''}
           ${f.note ? `<div class="text-sm text-muted">${esc(f.note)}</div>` : ''}
         </td>
@@ -1006,7 +1020,7 @@ function closeSidebar() {
 
 // ── 초기화 ────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
-  navigate('dashboard');
+  navigate(/^#notes(\/|$)/.test(location.hash) ? 'notes' : 'dashboard'); // #notes/<id> 딥링크
 });
 
 // 모달 배경 클릭 시 닫기
